@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>装修预算</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--blue:#007AFF;--green:#34C759;--red:#FF3B30;--orange:#FF9500;--gray:#8E8E93;--bg:#F2F2F7;--card:#FFF;--text:#000;--text2:#3C3C43;--text3:#8E8E93;--sep:#C6C6C8;--sep-light:rgba(60,60,67,.12);--radius:10px}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display","Helvetica Neue","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);font-size:15px;-webkit-font-smoothing:antialiased;min-height:100vh;padding-bottom:40px}
+
+.nav-bar{position:sticky;top:0;z-index:100;background:rgba(242,242,247,.72);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:0.5px solid var(--sep-light)}
+.nav-bar-inner{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;min-height:44px}
+.nav-title{font-size:17px;font-weight:600;letter-spacing:-.2px}
+.nav-total{font-size:28px;font-weight:700;letter-spacing:-.5px;text-align:center;padding:0 16px 14px}
+.nav-total .budget{color:var(--text)}
+.nav-total .actual{color:var(--green);font-size:22px;margin-left:6px}
+.nav-total .diff{font-size:14px;font-weight:500;margin-left:6px}
+.nav-total .diff.over{color:var(--red)}
+.nav-total .diff.under{color:var(--green)}
+
+.search-wrap{padding:0 16px 10px}
+.search-field{position:relative}
+.search-field input{width:100%;padding:8px 12px 8px 34px;border:none;border-radius:10px;background:rgba(120,120,128,.12);font-size:15px;font-family:inherit;outline:none;color:var(--text)}
+.search-field input::placeholder{color:var(--text3)}
+.search-field .icon{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text3);font-size:14px;pointer-events:none}
+
+.seg-control{display:flex;margin:0 16px 10px;background:rgba(120,120,128,.12);border-radius:8px;padding:2px;gap:1px}
+.seg-control button{flex:1;padding:6px 0;border:none;border-radius:7px;background:transparent;font-size:13px;font-weight:500;color:var(--text3);cursor:pointer;transition:all .2s;font-family:inherit}
+.seg-control button.active{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.08),0 1px 2px rgba(0,0,0,.06)}
+
+.group-section{margin:0 16px 10px}
+.group-section:first-of-type{margin-top:10px}
+.group-header{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;background:linear-gradient(135deg,#E8F4FD,#F0F7FB);border-radius:var(--radius);cursor:pointer;user-select:none;-webkit-user-select:none;border:1px solid rgba(0,122,255,.15)}
+.group-header:active{background:linear-gradient(135deg,#D8ECFA,#E8F4FD)}
+.group-name{font-size:16px;font-weight:700;color:var(--blue);display:flex;align-items:center;gap:6px}
+.group-name::before{content:'▸';font-size:12px;opacity:.6}
+.group-meta{display:flex;align-items:center;gap:8px}
+.group-price{font-size:14px;color:var(--text2);font-weight:600}
+.group-price .val{color:var(--blue)}
+.group-price .actual-val{color:var(--green)}
+.group-arrow{color:var(--blue);font-size:11px;transition:transform .25s ease;opacity:.7}
+.group-section.collapsed .group-arrow{transform:rotate(-90deg)}
+.group-section.collapsed .group-body{display:none}
+
+.group-body{background:var(--card);border-radius:var(--radius);overflow:hidden;margin-top:6px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+
+.item-row{display:flex;align-items:center;padding:11px 14px 11px 24px;min-height:44px;border-bottom:0.5px solid var(--sep-light);gap:10px;cursor:pointer;transition:background .1s;position:relative}
+.item-row:last-child{border-bottom:none}
+.item-row:active{background:rgba(120,120,128,.08)}
+.item-row::before{content:'';position:absolute;left:12px;top:50%;transform:translateY(-50%);width:4px;height:4px;border-radius:50%;background:var(--text3);opacity:.4}
+.item-row .info{flex:1;min-width:0}
+.item-row .title{font-size:15px;color:var(--text);line-height:1.3;display:flex;align-items:baseline;gap:4px;flex-wrap:wrap}
+.item-row .title .cat{font-weight:500}
+.item-row .title .style{color:var(--text3);font-weight:400;font-size:14px}
+.item-row .desc{font-size:12px;color:var(--text3);margin-top:1px;line-height:1.3}
+.item-row .prices{display:flex;flex-direction:column;align-items:flex-end;gap:1px;flex-shrink:0}
+.item-row .budget{font-size:15px;font-weight:500;color:var(--blue);white-space:nowrap}
+.item-row .actual{font-size:13px;font-weight:500;color:var(--green);white-space:nowrap}
+.item-row .actual.over{color:var(--red)}
+.item-row .chevron{color:#C7C7CC;font-size:13px;flex-shrink:0;margin-left:2px}
+
+.sheet-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.3);z-index:200;align-items:flex-end;justify-content:center}
+.sheet-overlay.show{display:flex}
+.sheet{background:var(--card);border-radius:14px 14px 0 0;width:100%;max-width:500px;max-height:88vh;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.sheet-handle{width:36px;height:5px;background:rgba(60,60,67,.2);border-radius:3px;margin:8px auto 0}
+.sheet-title{font-size:17px;font-weight:600;text-align:center;padding:14px 16px 12px;border-bottom:0.5px solid var(--sep-light)}
+.sheet-body{padding:0 0 calc(20px + env(safe-area-inset-bottom))}
+.field{padding:12px 16px;border-bottom:0.5px solid var(--sep-light)}
+.field label{display:block;font-size:13px;color:var(--text3);margin-bottom:5px;font-weight:500}
+.field input,.field textarea,.field select{width:100%;padding:10px 12px;border:1px solid var(--sep);border-radius:8px;font-size:15px;font-family:inherit;outline:none;color:var(--text);background:var(--card);transition:border .15s}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--blue)}
+.field textarea{resize:vertical;min-height:56px}
+.field-row{display:flex;gap:12px}
+.field-row .field{flex:1}
+.sheet-actions{display:flex;gap:10px;padding:16px}
+.sheet-actions button{flex:1;padding:13px;border:none;border-radius:var(--radius);font-size:17px;font-weight:600;cursor:pointer;font-family:inherit;transition:opacity .15s}
+.sheet-actions button:active{opacity:.7}
+.btn-cancel{background:rgba(120,120,128,.12);color:var(--blue)}
+.btn-save{background:var(--blue);color:#fff}
+.btn-delete{background:var(--red);color:#fff;flex:0 0 80px}
+
+.fab{position:fixed;bottom:28px;right:20px;width:50px;height:50px;border-radius:50%;background:var(--blue);color:#fff;border:none;font-size:28px;line-height:1;box-shadow:0 4px 14px rgba(0,122,255,.35);cursor:pointer;z-index:50;display:flex;align-items:center;justify-content:center;transition:transform .15s}
+.fab:active{transform:scale(.88)}
+
+.save-indicator{position:fixed;top:8px;right:16px;background:rgba(52,199,89,.88);backdrop-filter:blur(10px);color:#fff;padding:6px 14px;border-radius:20px;font-size:13px;font-weight:500;z-index:150;opacity:0;transform:translateY(-8px);transition:all .3s ease;pointer-events:none}
+.save-indicator.show{opacity:1;transform:translateY(0)}
+
+.toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(.85);background:rgba(40,40,40,.88);backdrop-filter:blur(10px);color:#fff;padding:14px 28px;border-radius:12px;font-size:15px;font-weight:500;z-index:300;opacity:0;transition:all .25s ease;pointer-events:none}
+.toast.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+
+.section-label{font-size:13px;font-weight:500;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;padding:20px 16px 6px;margin:0}
+
+@media(min-width:600px){.group-section{margin:0 auto 8px;max-width:560px}.sheet{border-radius:14px;margin:0 20px 20px}}
+</style>
+</head>
+<body>
+
+<div class="nav-bar">
+  <div class="nav-bar-inner">
+    <div class="nav-title">🏠 装修预算</div>
+  </div>
+  <div class="nav-total" id="headerTotal"></div>
+  <div class="search-wrap">
+    <div class="search-field">
+      <span class="icon">🔍</span>
+      <input type="text" id="searchInput" placeholder="搜索项目、种类、备注...">
+    </div>
+  </div>
+  <div class="seg-control" id="filterBar">
+    <button class="active" data-filter="all">全部</button>
+    <button data-filter="基础施工">基础施工</button>
+    <button data-filter="主材">主材</button>
+    <button data-filter="家电">家电</button>
+    <button data-filter="软装">软装</button>
+  </div>
+</div>
+
+<div id="content"></div>
+
+<div class="sheet-overlay" id="sheetOverlay">
+  <div class="sheet" id="editSheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-title" id="sheetTitle">编辑项目</div>
+    <div class="sheet-body">
+      <div class="field">
+        <label>大区</label>
+        <select id="fSection">
+          <option value="基础施工">基础施工</option>
+          <option value="主材">主材</option>
+          <option value="家电">家电</option>
+          <option value="软装">软装</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>大分类（如：地面墙面、窗户、门、客餐厅）</label>
+        <input type="text" id="fProject" placeholder="留空则归入当前大分类">
+      </div>
+      <div class="field">
+        <label>种类（如：通铺砖、踢脚线、阳台）</label>
+        <input type="text" id="fCategory">
+      </div>
+      <div class="field">
+        <label>款式/品牌</label>
+        <input type="text" id="fStyle">
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>数量</label>
+          <input type="number" id="fQty" step="any">
+        </div>
+        <div class="field">
+          <label>单价</label>
+          <input type="number" id="fUnitPrice" step="any">
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>预算价格</label>
+          <input type="number" id="fBudgetPrice" step="any">
+        </div>
+        <div class="field">
+          <label>实际价格</label>
+          <input type="number" id="fActualPrice" step="any">
+        </div>
+      </div>
+      <div class="field">
+        <label>备注</label>
+        <textarea id="fNotes"></textarea>
+      </div>
+      <div class="field">
+        <label>链接</label>
+        <input type="text" id="fLink" placeholder="商品链接">
+      </div>
+      <div class="sheet-actions">
+        <button class="btn-delete" id="btnDelete" style="display:none">删除</button>
+        <button class="btn-cancel" id="btnCancel">取消</button>
+        <button class="btn-save" id="btnSave">保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<button class="fab" onclick="addItem()">+</button>
+
+<div class="save-indicator" id="saveIndicator">✓ 已自动保存</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY = 'zx_budget_data_v3';
+const SECTIONS = [
+  {key:'基础施工', label:'基础施工'},
+  {key:'主材', label:'主材'},
+  {key:'家电', label:'家电'},
+  {key:'软装', label:'软装'}
+];
+
+const DEFAULT_DATA = [
+  {section:'基础施工',project:'基础施工',category:'半包',style:'段工',qty:93,unitPrice:1200,budgetPrice:111600,actualPrice:'',notes:'阳角做圆弧，网线换成泛达，墙面小羊皮纹理',link:''},
+  {section:'主材',project:'地面、墙面',category:'通铺砖',style:'木纹砖',qty:300,unitPrice:25,budgetPrice:7500,actualPrice:'',notes:'虎豹25.8、花城25',link:''},
+  {section:'主材',project:'',category:'踢脚线',style:'木纹砖',qty:15,unitPrice:25,budgetPrice:375,actualPrice:'',notes:'具体多少米、需要多少块要确认',link:''},
+  {section:'主材',project:'',category:'厨卫砖',style:'莱姆石',qty:90,unitPrice:68,budgetPrice:6120,actualPrice:'',notes:'何丽100、TD68，小花砖待定',link:''},
+  {section:'主材',project:'',category:'踢脚线加工',style:'木纹砖（一开四）',qty:1,unitPrice:300,budgetPrice:300,actualPrice:'',notes:'何丽480、新润成300',link:''},
+  {section:'主材',project:'',category:'美缝',style:'环氧彩砂调色',qty:140,unitPrice:45,budgetPrice:6300,actualPrice:'',notes:'还没研究（马贝）',link:''},
+  {section:'主材',project:'',category:'门槛石',style:'大理石',qty:1,unitPrice:380,budgetPrice:380,actualPrice:'',notes:'还没研究',link:''},
+  {section:'主材',project:'',category:'窗台石',style:'大理石',qty:2,unitPrice:280,budgetPrice:560,actualPrice:'',notes:'还没研究',link:''},
+  {section:'主材',project:'',category:'乳胶漆',style:'立邦菱花白',qty:3,unitPrice:1799,budgetPrice:5397,actualPrice:'',notes:'1799单桶，套购5300',link:''},
+  {section:'主材',project:'窗户',category:'阳台',style:'双层超白',qty:8.6,unitPrice:900,budgetPrice:25000,actualPrice:'',notes:'轩尼斯24378、格利佳23458、佛山工厂26513',link:''},
+  {section:'主材',project:'',category:'卧室',style:'三层超白',qty:4,unitPrice:1200,budgetPrice:'',actualPrice:'',notes:'',link:''},
+  {section:'主材',project:'',category:'厨房',style:'双层超白',qty:4,unitPrice:900,budgetPrice:'',actualPrice:'',notes:'',link:''},
+  {section:'主材',project:'门',category:'入户门',style:'双色',qty:1,unitPrice:6640,budgetPrice:6640,actualPrice:'',notes:'双色，内侧门和门框为白色烤漆',link:''},
+  {section:'主材',project:'',category:'智能锁',style:'华为智能锁2 ultra',qty:1,unitPrice:2800,budgetPrice:2800,actualPrice:'',notes:'华为全屋智能',link:''},
+  {section:'主材',project:'',category:'房门',style:'烤漆门',qty:3,unitPrice:2000,budgetPrice:6000,actualPrice:'',notes:'通顶门、白色门（五金金属色）、4cm窄门框、磁吸静音锁、静音胶条、隐形合页（亚固or固特不带阻尼）、地吸',link:''},
+  {section:'主材',project:'',category:'客卫门',style:'玻璃门',qty:1,unitPrice:2000,budgetPrice:2000,actualPrice:'',notes:'通顶门、玻璃铝合金门、艺术玻璃、2cm窄边框、天地轴、边框金属色（与卧室门五金颜色统一）',link:''},
+  {section:'主材',project:'',category:'厨房门',style:'推拉门',qty:1,unitPrice:3000,budgetPrice:3000,actualPrice:'',notes:'吊轨超白玻（黑色or客卫门同色边框）',link:''},
+  {section:'主材',project:'',category:'主卫门',style:'杂志门',qty:1,unitPrice:2800,budgetPrice:2800,actualPrice:'',notes:'白色烤漆杂志门，上半部分书架，下半部分留空',link:''},
+  {section:'主材',project:'全屋定制',category:'全屋定制',style:'木色+白色',qty:1,unitPrice:1500,budgetPrice:60000,actualPrice:'',notes:'爱格/可丽芙。得易家、欧雅尊、木特，需要进一步聊',link:''},
+  {section:'主材',project:'',category:'不锈钢台面',style:'5mm雪晶钢',qty:1,unitPrice:1500,budgetPrice:9000,actualPrice:'',notes:'象一，最大宽度控制在1m内，7+1形状，一处拼接，水槽焊接，灶具开孔',link:''},
+  {section:'主材',project:'',category:'金属衣柜',style:'松下i-shelf',qty:1,unitPrice:9000,budgetPrice:9000,actualPrice:'',notes:'',link:''},
+  {section:'主材',project:'厨房五金',category:'水槽',style:'弗兰卡',qty:1,unitPrice:1200,budgetPrice:1200,actualPrice:'',notes:'600*400，寄给不锈钢台面工厂直接焊接',link:''},
+  {section:'主材',project:'',category:'龙头',style:'弗兰卡',qty:1,unitPrice:1000,budgetPrice:1000,actualPrice:'',notes:'',link:''},
+  {section:'主材',project:'',category:'净水龙头',style:'还没看',qty:1,unitPrice:300,budgetPrice:300,actualPrice:'',notes:'',link:''},
+  {section:'主材',project:'',category:'高柜五金',style:'诺米/悍高',qty:1,unitPrice:1500,budgetPrice:1500,actualPrice:'',notes:'200宽',link:''},
+  {section:'主材',project:'',category:'转角五金',style:'诺米/悍高',qty:1,unitPrice:1000,budgetPrice:1000,actualPrice:'',notes:'要注意柜门宽度，有些五金卡45cm',link:''},
+  {section:'主材',project:'',category:'拉篮',style:'诺米/悍高',qty:1,unitPrice:1500,budgetPrice:1500,actualPrice:'',notes:'上层抽屉一半单层放大盘子，一半双层放餐具，下层大抽屉放锅',link:''},
+  {section:'主材',project:'卫浴洁具',category:'客卫水龙头',style:'toto',qty:1,unitPrice:700,budgetPrice:700,actualPrice:'',notes:'',link:''},
+  {section:'主材',project:'',category:'客卫水盆',style:'toto',qty:1,unitPrice:700,budgetPrice:700,actualPrice:'',notes:'',link:''},
+  {section:'主材',project:'',category:'客卫马桶',style:'toto',qty:1,unitPrice:5000,budgetPrice:5000,actualPrice:'',notes:'',link:''},
+  {section:'主材',project:'',category:'客卫花洒',style:'toto',qty:1,unitPrice:2300,budgetPrice:2300,actualPrice:'',notes:'',link:''},
+  {section:'主材',project:'',category:'主卫水龙头',style:'高仪',qty:1,unitPrice:900,budgetPrice:900,actualPrice:'',notes:'',link:''},
+  {section:'主材',project:'',category:'主卫水盆',style:'唯宝',qty:1,unitPrice:800,budgetPrice:800,actualPrice:'',notes:'',link:''},
+  {section:'主材',project:'',category:'主卫马桶',style:'杜拉维特',qty:1,unitPrice:3800,budgetPrice:3800,actualPrice:'',notes:'长665，不带自动开合盖，科勒680带自动开合盖',link:''},
+  {section:'主材',project:'',category:'主卫花洒',style:'汉斯格雅',qty:1,unitPrice:2600,budgetPrice:2600,actualPrice:'',notes:'手持花洒',link:''},
+  {section:'主材',project:'',category:'定制浴室柜',style:'工厂做',qty:2,unitPrice:2500,budgetPrice:5000,actualPrice:'',notes:'',link:''},
+  {section:'主材',project:'',category:'淋浴隔断',style:'工厂做',qty:2,unitPrice:2000,budgetPrice:4000,actualPrice:'',notes:'',link:''},
+  {section:'主材',project:'',category:'地漏',style:'toto',qty:5,unitPrice:1000,budgetPrice:5000,actualPrice:'',notes:'',link:''},
+  {section:'主材',project:'',category:'毛巾架',style:'还没看',qty:2,unitPrice:300,budgetPrice:600,actualPrice:'',notes:'',link:''},
+  {section:'主材',project:'',category:'衣物架',style:'还没看',qty:2,unitPrice:300,budgetPrice:600,actualPrice:'',notes:'',link:''},
+  {section:'主材',project:'',category:'角阀',style:'还没看',qty:12,unitPrice:100,budgetPrice:1200,actualPrice:'',notes:'',link:''},
+  {section:'主材',project:'',category:'洗衣机龙头',style:'还没看',qty:1,unitPrice:100,budgetPrice:100,actualPrice:'',notes:'',link:''},
+  {section:'主材',project:'',category:'阳台水盆',style:'还没看',qty:1,unitPrice:1000,budgetPrice:1000,actualPrice:'',notes:'',link:''},
+  {section:'主材',project:'',category:'伸缩晾衣架',style:'还没看',qty:1,unitPrice:300,budgetPrice:300,actualPrice:'',notes:'',link:''},
+  {section:'家电',project:'空气系统',category:'空调',style:'大金n+',qty:1,unitPrice:49000,budgetPrice:49000,actualPrice:49000,notes:'',link:''},
+  {section:'家电',project:'',category:'空气净化器',style:'霍尼韦尔H-Max',qty:1,unitPrice:7000,budgetPrice:7000,actualPrice:'',notes:'',link:''},
+  {section:'家电',project:'客厅',category:'电视',style:'TCL Q10M',qty:1,unitPrice:12000,budgetPrice:12000,actualPrice:'',notes:'',link:''},
+  {section:'家电',project:'阳台',category:'洗烘套装',style:'松下 小初新',qty:1,unitPrice:12000,budgetPrice:12000,actualPrice:'',notes:'',link:''},
+  {section:'家电',project:'',category:'壁挂洗衣机',style:'海尔 68w',qty:1,unitPrice:3100,budgetPrice:3100,actualPrice:'',notes:'',link:''},
+  {section:'家电',project:'',category:'扫地机器人',style:'追觅s60 pro',qty:1,unitPrice:4300,budgetPrice:4300,actualPrice:'',notes:'',link:''},
+  {section:'家电',project:'',category:'隐形晾衣架',style:'还没看',qty:1,unitPrice:1000,budgetPrice:1000,actualPrice:'',notes:'不带灯，单条',link:''},
+  {section:'家电',project:'厨房',category:'冰箱',style:'卡萨帝 揽光550',qty:1,unitPrice:10000,budgetPrice:10000,actualPrice:'',notes:'',link:''},
+  {section:'家电',project:'',category:'洗碗机',style:'西门子 20套晶蕾 定制门板',qty:1,unitPrice:9500,budgetPrice:9500,actualPrice:'',notes:'',link:''},
+  {section:'家电',project:'',category:'直饮机',style:'凯度zs6',qty:1,unitPrice:9000,budgetPrice:9000,actualPrice:'',notes:'',link:''},
+  {section:'家电',project:'',category:'烤箱',style:'凯度sr pro',qty:1,unitPrice:4000,budgetPrice:4000,actualPrice:'',notes:'',link:''},
+  {section:'家电',project:'',category:'烟机',style:'老板l1p',qty:1,unitPrice:3000,budgetPrice:3000,actualPrice:'',notes:'',link:''},
+  {section:'家电',project:'',category:'灶具',style:'杜邦岩板灶',qty:1,unitPrice:2600,budgetPrice:2600,actualPrice:'',notes:'',link:''},
+  {section:'家电',project:'',category:'热水器',style:'百乐满 1616awwc',qty:1,unitPrice:5500,budgetPrice:5500,actualPrice:'',notes:'',link:''},
+  {section:'家电',project:'',category:'前置净水',style:'美的',qty:1,unitPrice:800,budgetPrice:800,actualPrice:'',notes:'',link:''},
+  {section:'家电',project:'全屋智能',category:'华为',style:'窗帘电机+网络+开关+灯带',qty:1,unitPrice:20000,budgetPrice:20000,actualPrice:'',notes:'',link:''},
+  {section:'家电',project:'插座',category:'插座',style:'还没看',qty:1,unitPrice:2000,budgetPrice:2000,actualPrice:'',notes:'',link:''},
+  {section:'软装',project:'客餐厅',category:'沙发',style:'佛山',qty:1,unitPrice:10000,budgetPrice:10000,actualPrice:'',notes:'2.6m*1m',link:''},
+  {section:'软装',project:'',category:'单椅',style:'佛山',qty:1,unitPrice:2000,budgetPrice:2000,actualPrice:'',notes:'宽度控制在60cm',link:''},
+  {section:'软装',project:'',category:'落地灯',style:'淘宝',qty:1,unitPrice:800,budgetPrice:800,actualPrice:'',notes:'不锈钢落地灯',link:''},
+  {section:'软装',project:'',category:'电视柜',style:'佛山',qty:1,unitPrice:5000,budgetPrice:5000,actualPrice:'',notes:'',link:''},
+  {section:'软装',project:'',category:'边柜',style:'佛山',qty:1,unitPrice:3000,budgetPrice:3000,actualPrice:'',notes:'1m左右',link:''},
+  {section:'软装',project:'',category:'挂画',style:'大芬',qty:1,unitPrice:1000,budgetPrice:1000,actualPrice:'',notes:'',link:''},
+  {section:'软装',project:'',category:'软木板',style:'淘宝',qty:1,unitPrice:200,budgetPrice:200,actualPrice:'',notes:'',link:''},
+  {section:'软装',project:'',category:'地毯',style:'淘宝',qty:1,unitPrice:1500,budgetPrice:1500,actualPrice:'',notes:'',link:''},
+  {section:'软装',project:'',category:'岛台',style:'佛山',qty:1,unitPrice:3000,budgetPrice:3000,actualPrice:'',notes:'',link:''},
+  {section:'软装',project:'',category:'餐桌',style:'佛山',qty:1,unitPrice:5000,budgetPrice:5000,actualPrice:'',notes:'一块岩板制作（还能做三个洗手台）',link:''},
+  {section:'软装',project:'',category:'餐椅',style:'佛山',qty:4,unitPrice:500,budgetPrice:2000,actualPrice:'',notes:'',link:''},
+  {section:'软装',project:'',category:'餐边柜',style:'佛山',qty:1,unitPrice:5000,budgetPrice:5000,actualPrice:'',notes:'',link:''},
+  {section:'软装',project:'',category:'餐边吊柜',style:'佛山',qty:1,unitPrice:3000,budgetPrice:3000,actualPrice:'',notes:'',link:''},
+  {section:'软装',project:'',category:'餐厅吊灯',style:'淘宝',qty:1,unitPrice:2000,budgetPrice:2000,actualPrice:'',notes:'',link:''},
+  {section:'软装',project:'',category:'挂衣架',style:'淘宝',qty:1,unitPrice:1000,budgetPrice:1000,actualPrice:'',notes:'门口次净衣',link:''},
+  {section:'软装',project:'',category:'全身镜',style:'淘宝',qty:1,unitPrice:500,budgetPrice:500,actualPrice:'',notes:'',link:''},
+  {section:'软装',project:'',category:'小推车边几',style:'淘宝',qty:1,unitPrice:500,budgetPrice:500,actualPrice:'',notes:'',link:''},
+  {section:'软装',project:'',category:'折叠椅',style:'淘宝',qty:4,unitPrice:200,budgetPrice:800,actualPrice:'',notes:'',link:''},
+  {section:'软装',project:'主卧',category:'床+床垫',style:'舒达/丝涟/席梦思/金可儿',qty:1,unitPrice:15000,budgetPrice:15000,actualPrice:'',notes:'',link:''},
+  {section:'软装',project:'',category:'梳妆椅',style:'佛山',qty:1,unitPrice:500,budgetPrice:500,actualPrice:'',notes:'',link:''},
+  {section:'软装',project:'',category:'床头柜',style:'佛山',qty:2,unitPrice:1000,budgetPrice:2000,actualPrice:'',notes:'',link:''},
+  {section:'软装',project:'',category:'脏衣篓',style:'淘宝',qty:1,unitPrice:200,budgetPrice:200,actualPrice:'',notes:'',link:''},
+  {section:'软装',project:'',category:'衣柜抽屉',style:'宜家',qty:1,unitPrice:1000,budgetPrice:1000,actualPrice:'',notes:'放到衣柜里面',link:''},
+  {section:'软装',project:'次卧',category:'床+床垫',style:'源氏木语+喜盈门/梦百合',qty:1,unitPrice:5000,budgetPrice:5000,actualPrice:'',notes:'储物床，无床头',link:''},
+  {section:'软装',project:'',category:'衣柜',style:'佛山',qty:1,unitPrice:1500,budgetPrice:1500,actualPrice:'',notes:'1m左右，55cm宽，推拉门',link:''},
+  {section:'软装',project:'',category:'吸顶灯',style:'淘宝',qty:1,unitPrice:500,budgetPrice:500,actualPrice:'',notes:'',link:''},
+  {section:'软装',project:'小房间',category:'吸顶灯',style:'淘宝',qty:1,unitPrice:500,budgetPrice:500,actualPrice:'',notes:'',link:''},
+  {section:'软装',project:'全屋窗帘',category:'窗帘+纱帘/罗马帘',style:'淘宝',qty:1,unitPrice:10000,budgetPrice:10000,actualPrice:'',notes:'客厅纱帘、主卧次卧纱帘+窗帘、小房间罗马帘',link:''}
+];
+
+let data = [];
+let currentFilter = 'all';
+let editingIndex = -1;
+let searchTerm = '';
+
+function loadData(){
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if(saved){
+    try{ data = JSON.parse(saved); } catch(e){ data = JSON.parse(JSON.stringify(DEFAULT_DATA)); }
+  } else {
+    data = JSON.parse(JSON.stringify(DEFAULT_DATA));
+  }
+}
+
+function saveData(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  showSaveIndicator();
+}
+
+function showSaveIndicator(){
+  const el = document.getElementById('saveIndicator');
+  el.classList.add('show');
+  clearTimeout(el._timer);
+  el._timer = setTimeout(()=>el.classList.remove('show'), 1500);
+}
+
+function fmt(n){
+  if(!hasNum(n)) return '';
+  return Number(n).toLocaleString('zh-CN');
+}
+
+function fmtY(n){
+  if(!hasNum(n)) return '';
+  return '¥'+Number(n).toLocaleString('zh-CN');
+}
+
+function hasNum(v){ return v!==''&&v!==undefined&&v!==null&&!isNaN(Number(v)); }
+
+function resolveProject(item, idx, items){
+  if(item.project) return item.project;
+  for(let i=idx-1;i>=0;i--){
+    if(items[i].section===item.section && items[i].project) return items[i].project;
+  }
+  return '未分类';
+}
+
+function calcGroupTotal(sectionKey, projectKey){
+  let budget=0, actual=0;
+  data.forEach((d,i)=>{
+    if(d.section!==sectionKey) return;
+    if(resolveProject(d,i,data)!==projectKey) return;
+    if(hasNum(d.budgetPrice)) budget+=Number(d.budgetPrice);
+    if(hasNum(d.actualPrice)) actual+=Number(d.actualPrice);
+  });
+  return {budget, actual};
+}
+
+function calcSectionTotal(sectionKey){
+  let budget=0, actual=0;
+  data.forEach(d=>{
+    if(d.section!==sectionKey) return;
+    if(hasNum(d.budgetPrice)) budget+=Number(d.budgetPrice);
+    if(hasNum(d.actualPrice)) actual+=Number(d.actualPrice);
+  });
+  return {budget, actual};
+}
+
+function calcGrandTotal(){
+  let budget=0, actual=0;
+  data.forEach(d=>{
+    if(hasNum(d.budgetPrice)) budget+=Number(d.budgetPrice);
+    if(hasNum(d.actualPrice)) actual+=Number(d.actualPrice);
+  });
+  return {budget, actual};
+}
+
+function render(){
+  const grand = calcGrandTotal();
+  let h = '<span class="budget">'+fmtY(grand.budget)+'</span>';
+  if(grand.actual>0){
+    h += '<span class="actual">'+fmtY(grand.actual)+'</span>';
+    const d = grand.actual - grand.budget;
+    if(d>0) h += '<span class="diff over">超+'+fmt(d)+'</span>';
+    else if(d<0) h += '<span class="diff under">省'+fmt(Math.abs(d))+'</span>';
+  }
+  document.getElementById('headerTotal').innerHTML = h;
+
+  let html = '';
+  const sections = currentFilter==='all' ? SECTIONS : SECTIONS.filter(s=>s.key===currentFilter);
+
+  sections.forEach(sec=>{
+    const secItems = data.filter(d=>{
+      if(d.section!==sec.key) return false;
+      if(searchTerm){
+        const s = searchTerm.toLowerCase();
+        return (d.project+d.category+d.style+d.notes).toLowerCase().includes(s);
+      }
+      return true;
+    });
+
+    if(secItems.length===0 && searchTerm) return;
+
+    html += `<div class="section-label">${sec.label}</div>`;
+
+    const groups = [];
+    let curProj = '';
+    secItems.forEach(item=>{
+      const proj = resolveProject(item, data.indexOf(item), data);
+      if(proj!==curProj){ groups.push({name:proj, items:[]}); curProj = proj; }
+      groups[groups.length-1].items.push(item);
+    });
+
+    groups.forEach(group=>{
+      const gt = calcGroupTotal(sec.key, group.name);
+      const gid = (sec.key+'-'+group.name).replace(/[^a-zA-Z0-9\u4e00-\u9fff]/g,'_');
+
+      let priceHtml = '';
+      if(gt.budget>0) priceHtml += '<span class="val">'+fmtY(gt.budget)+'</span>';
+      if(gt.actual>0) priceHtml += ' <span class="actual-val">'+fmtY(gt.actual)+'</span>';
+
+      html += `<div class="group-section" id="grp-${gid}">`;
+      html += `<div class="group-header" onclick="toggleGroup('${gid}')">`;
+      html += `<span class="group-name">${group.name}</span>`;
+      html += `<div class="group-meta">`;
+      html += `<span class="group-price">${priceHtml}</span>`;
+      html += `<span class="group-arrow">▾</span>`;
+      html += `</div></div>`;
+      html += `<div class="group-body">`;
+
+      group.items.forEach(item=>{
+        const idx = data.indexOf(item);
+        const hasBudget = hasNum(item.budgetPrice);
+        const hasActual = hasNum(item.actualPrice);
+        const overBudget = hasActual && hasBudget && Number(item.actualPrice)>Number(item.budgetPrice);
+
+        html += `<div class="item-row" onclick="editItem(${idx})">`;
+        html += `<div class="info">`;
+        html += `<div class="title"><span class="cat">${item.category||'—'}</span>`;
+        if(item.style) html += `<span class="style"> · ${item.style}</span>`;
+        html += `</div>`;
+        if(item.notes) html += `<div class="desc">${item.notes}</div>`;
+        html += `</div>`;
+        html += `<div class="prices">`;
+        if(hasBudget) html += `<div class="budget">${fmtY(item.budgetPrice)}</div>`;
+        if(hasActual) html += `<div class="actual ${overBudget?'over':''}">${fmtY(item.actualPrice)}</div>`;
+        html += `</div>`;
+        html += `<span class="chevron">›</span>`;
+        html += `</div>`;
+      });
+
+      html += `</div></div>`;
+    });
+  });
+
+  document.getElementById('content').innerHTML = html;
+}
+
+function toggleGroup(gid){
+  const el = document.getElementById('grp-'+gid);
+  if(el) el.classList.toggle('collapsed');
+}
+
+function editItem(idx){
+  editingIndex = idx;
+  const item = data[idx];
+  document.getElementById('sheetTitle').textContent = '编辑项目';
+  document.getElementById('fSection').value = item.section||'主材';
+  document.getElementById('fProject').value = item.project||'';
+  document.getElementById('fCategory').value = item.category||'';
+  document.getElementById('fStyle').value = item.style||'';
+  document.getElementById('fQty').value = item.qty||'';
+  document.getElementById('fUnitPrice').value = item.unitPrice||'';
+  document.getElementById('fBudgetPrice').value = item.budgetPrice||'';
+  document.getElementById('fActualPrice').value = item.actualPrice||'';
+  document.getElementById('fNotes').value = item.notes||'';
+  document.getElementById('fLink').value = item.link||'';
+  document.getElementById('btnDelete').style.display = 'block';
+  showSheet();
+}
+
+function addItem(){
+  editingIndex = -1;
+  document.getElementById('sheetTitle').textContent = '新增项目';
+  document.getElementById('fSection').value = currentFilter!=='all'?currentFilter:'主材';
+  ['fProject','fCategory','fStyle','fQty','fUnitPrice','fBudgetPrice','fActualPrice','fNotes','fLink'].forEach(id=>{
+    document.getElementById(id).value = '';
+  });
+  document.getElementById('btnDelete').style.display = 'none';
+  showSheet();
+}
+
+function showSheet(){
+  document.getElementById('sheetOverlay').classList.add('show');
+  document.body.style.overflow = 'hidden';
+}
+
+function hideSheet(){
+  document.getElementById('sheetOverlay').classList.remove('show');
+  document.body.style.overflow = '';
+}
+
+function saveItem(){
+  const section = document.getElementById('fSection').value;
+  const project = document.getElementById('fProject').value.trim();
+  const category = document.getElementById('fCategory').value.trim();
+  const style = document.getElementById('fStyle').value.trim();
+  const qty = document.getElementById('fQty').value;
+  const unitPrice = document.getElementById('fUnitPrice').value;
+  const budgetPrice = document.getElementById('fBudgetPrice').value;
+  const actualPrice = document.getElementById('fActualPrice').value;
+  const notes = document.getElementById('fNotes').value.trim();
+  const link = document.getElementById('fLink').value.trim();
+
+  if(!category && !project){ showToast('请填写大分类或种类'); return; }
+
+  const item = {section, project, category, style, qty:qty?Number(qty):'', unitPrice:unitPrice?Number(unitPrice):'', budgetPrice:budgetPrice?Number(budgetPrice):'', actualPrice:actualPrice?Number(actualPrice):'', notes, link};
+
+  if(editingIndex>=0){
+    data[editingIndex] = item;
+  } else {
+    const secItems = data.filter(d=>d.section===section);
+    if(secItems.length>0){
+      let insertIdx = -1;
+      for(let i=data.length-1;i>=0;i--){
+        if(data[i].section===section){ insertIdx = i+1; break; }
+      }
+      data.splice(insertIdx, 0, item);
+    } else {
+      data.push(item);
+    }
+  }
+
+  saveData();
+  hideSheet();
+  render();
+  showToast(editingIndex>=0?'已保存':'已添加');
+}
+
+function deleteItem(){
+  if(editingIndex>=0){
+    data.splice(editingIndex, 1);
+    saveData();
+    hideSheet();
+    render();
+    showToast('已删除');
+  }
+}
+
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 1800);
+}
+
+document.getElementById('btnCancel').onclick = hideSheet;
+document.getElementById('btnSave').onclick = saveItem;
+document.getElementById('btnDelete').onclick = deleteItem;
+document.getElementById('sheetOverlay').onclick = function(e){ if(e.target===this) hideSheet(); };
+
+document.getElementById('filterBar').onclick = function(e){
+  const btn = e.target.closest('button');
+  if(!btn) return;
+  this.querySelectorAll('button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  currentFilter = btn.dataset.filter;
+  render();
+};
+
+document.getElementById('searchInput').oninput = function(){ searchTerm = this.value.trim(); render(); };
+
+loadData();
+render();
+</script>
+</body>
+</html>
