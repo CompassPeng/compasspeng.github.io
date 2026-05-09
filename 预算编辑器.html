@@ -125,7 +125,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display"
     <div class="sheet-body">
       <div class="field">
         <label>大区</label>
-        <select id="fSection">
+        <select id="fSection" onchange="populateProjectSelect(this.value, '')">
           <option value="基础施工">基础施工</option>
           <option value="主材">主材</option>
           <option value="家电">家电</option>
@@ -133,8 +133,14 @@ body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display"
         </select>
       </div>
       <div class="field">
-        <label>大分类（如：地面墙面、窗户、门、客餐厅）</label>
-        <input type="text" id="fProject" placeholder="留空则归入当前大分类">
+        <label>大分类</label>
+        <select id="fProjectSelect" onchange="onProjectSelectChange()">
+          <option value="">-- 选择已有大分类 --</option>
+        </select>
+        <input type="text" id="fProjectNew" placeholder="输入新的大分类名称" style="display:none;margin-top:8px">
+        <div style="display:flex;gap:8px;margin-top:6px">
+          <button type="button" id="btnNewProject" onclick="toggleNewProject()" style="padding:6px 12px;border:1px solid var(--blue);border-radius:8px;background:transparent;color:var(--blue);font-size:13px;font-weight:500;cursor:pointer;font-family:inherit">+ 新建分类</button>
+        </div>
       </div>
       <div class="field">
         <label>种类（如：通铺砖、踢脚线、阳台）</label>
@@ -450,12 +456,79 @@ function toggleGroup(gid){
   if(el) el.classList.toggle('collapsed');
 }
 
+function getProjectsInSection(sectionKey){
+  const projects = [];
+  let cur = '';
+  data.forEach((d,i)=>{
+    if(d.section!==sectionKey) return;
+    const proj = resolveProject(d,i,data);
+    if(proj!==cur){ projects.push(proj); cur = proj; }
+  });
+  return projects;
+}
+
+function populateProjectSelect(sectionKey, selectedProject){
+  const sel = document.getElementById('fProjectSelect');
+  const projects = getProjectsInSection(sectionKey);
+  sel.innerHTML = '<option value="">-- 选择已有大分类 --</option>';
+  projects.forEach(p=>{
+    const opt = document.createElement('option');
+    opt.value = p;
+    opt.textContent = p;
+    if(p===selectedProject) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  document.getElementById('fProjectNew').value = '';
+  document.getElementById('fProjectNew').style.display = 'none';
+  document.getElementById('btnNewProject').textContent = '+ 新建分类';
+  document.getElementById('btnNewProject').style.background = 'transparent';
+  document.getElementById('btnNewProject').style.color = 'var(--blue)';
+}
+
+function onProjectSelectChange(){
+  const sel = document.getElementById('fProjectSelect');
+  if(sel.value){
+    document.getElementById('fProjectNew').style.display = 'none';
+    document.getElementById('fProjectNew').value = '';
+    document.getElementById('btnNewProject').textContent = '+ 新建分类';
+    document.getElementById('btnNewProject').style.background = 'transparent';
+    document.getElementById('btnNewProject').style.color = 'var(--blue)';
+  }
+}
+
+function toggleNewProject(){
+  const input = document.getElementById('fProjectNew');
+  const btn = document.getElementById('btnNewProject');
+  const sel = document.getElementById('fProjectSelect');
+  if(input.style.display==='none'){
+    input.style.display = 'block';
+    input.focus();
+    sel.value = '';
+    btn.textContent = '取消新建';
+    btn.style.background = 'rgba(120,120,128,.12)';
+    btn.style.color = 'var(--text)';
+  } else {
+    input.style.display = 'none';
+    input.value = '';
+    btn.textContent = '+ 新建分类';
+    btn.style.background = 'transparent';
+    btn.style.color = 'var(--blue)';
+  }
+}
+
+function getSelectedProject(){
+  const newInput = document.getElementById('fProjectNew');
+  if(newInput.style.display!=='none' && newInput.value.trim()) return newInput.value.trim();
+  return document.getElementById('fProjectSelect').value || '';
+}
+
 function editItem(idx){
   editingIndex = idx;
   const item = data[idx];
+  const resolvedProject = resolveProject(item, idx, data);
   document.getElementById('sheetTitle').textContent = '编辑项目';
   document.getElementById('fSection').value = item.section||'主材';
-  document.getElementById('fProject').value = item.project||'';
+  populateProjectSelect(item.section||'主材', resolvedProject);
   document.getElementById('fCategory').value = item.category||'';
   document.getElementById('fStyle').value = item.style||'';
   document.getElementById('fQty').value = item.qty||'';
@@ -470,9 +543,11 @@ function editItem(idx){
 
 function addItem(){
   editingIndex = -1;
+  const sec = currentFilter!=='all'?currentFilter:'主材';
   document.getElementById('sheetTitle').textContent = '新增项目';
-  document.getElementById('fSection').value = currentFilter!=='all'?currentFilter:'主材';
-  ['fProject','fCategory','fStyle','fQty','fUnitPrice','fBudgetPrice','fActualPrice','fNotes','fLink'].forEach(id=>{
+  document.getElementById('fSection').value = sec;
+  populateProjectSelect(sec, '');
+  ['fCategory','fStyle','fQty','fUnitPrice','fBudgetPrice','fActualPrice','fNotes','fLink'].forEach(id=>{
     document.getElementById(id).value = '';
   });
   document.getElementById('btnDelete').style.display = 'none';
@@ -491,7 +566,7 @@ function hideSheet(){
 
 function saveItem(){
   const section = document.getElementById('fSection').value;
-  const project = document.getElementById('fProject').value.trim();
+  const project = getSelectedProject();
   const category = document.getElementById('fCategory').value.trim();
   const style = document.getElementById('fStyle').value.trim();
   const qty = document.getElementById('fQty').value;
@@ -501,13 +576,51 @@ function saveItem(){
   const notes = document.getElementById('fNotes').value.trim();
   const link = document.getElementById('fLink').value.trim();
 
-  if(!category && !project){ showToast('请填写大分类或种类'); return; }
+  if(!category){ showToast('请填写种类'); return; }
 
-  const item = {section, project, category, style, qty:qty?Number(qty):'', unitPrice:unitPrice?Number(unitPrice):'', budgetPrice:budgetPrice?Number(budgetPrice):'', actualPrice:actualPrice?Number(actualPrice):'', notes, link};
+  const toNum = v => (v!==''&&v!==undefined&&v!==null)?Number(v):'';
+
+  const isExistingGroup = project && data.some((d,i)=>{
+    if(d.section!==section) return false;
+    return resolveProject(d,i,data)===project;
+  });
+
+  let itemProject = '';
+  if(project && !isExistingGroup){
+    itemProject = project;
+  } else if(editingIndex>=0 && project){
+    const oldItem = data[editingIndex];
+    const oldResolved = resolveProject(oldItem, editingIndex, data);
+    const isHeadOfGroup = oldItem.project && oldItem.project===oldResolved;
+    if(isHeadOfGroup){
+      itemProject = project;
+    }
+  }
+
+  const item = {section, project:itemProject, category, style, qty:toNum(qty), unitPrice:toNum(unitPrice), budgetPrice:toNum(budgetPrice), actualPrice:toNum(actualPrice), notes, link};
 
   if(editingIndex>=0){
-    data[editingIndex] = item;
-  } else {
+    const oldItem = data[editingIndex];
+    const oldSection = oldItem.section;
+    const oldResolved = resolveProject(oldItem, editingIndex, data);
+    const sectionChanged = oldSection !== section;
+    const projectChanged = oldResolved !== project;
+
+    if(sectionChanged || projectChanged){
+      data.splice(editingIndex, 1);
+      if(oldItem.project && oldItem.project===oldResolved){
+        const nextItem = data[editingIndex];
+        if(nextItem && nextItem.section===oldSection && !nextItem.project){
+          nextItem.project = oldItem.project;
+        }
+      }
+      editingIndex = -1;
+    } else {
+      data[editingIndex] = item;
+    }
+  }
+
+  if(editingIndex<0){
     const targetProject = project || '';
     let insertIdx = -1;
 
@@ -541,6 +654,14 @@ function saveItem(){
 
 function deleteItem(){
   if(editingIndex>=0){
+    const item = data[editingIndex];
+    const resolved = resolveProject(item, editingIndex, data);
+    if(item.project && item.project===resolved){
+      const nextItem = data[editingIndex+1];
+      if(nextItem && nextItem.section===item.section && !nextItem.project){
+        nextItem.project = item.project;
+      }
+    }
     data.splice(editingIndex, 1);
     saveData();
     hideSheet();
