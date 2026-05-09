@@ -508,16 +508,29 @@ function saveItem(){
   if(editingIndex>=0){
     data[editingIndex] = item;
   } else {
-    const secItems = data.filter(d=>d.section===section);
-    if(secItems.length>0){
-      let insertIdx = -1;
+    const targetProject = project || '';
+    let insertIdx = -1;
+
+    if(targetProject){
+      for(let i=data.length-1;i>=0;i--){
+        if(data[i].section===section && resolveProject(data[i],i,data)===targetProject){
+          insertIdx = i+1;
+          break;
+        }
+      }
+      if(insertIdx===-1){
+        for(let i=data.length-1;i>=0;i--){
+          if(data[i].section===section){ insertIdx = i+1; break; }
+        }
+      }
+    } else {
       for(let i=data.length-1;i>=0;i--){
         if(data[i].section===section){ insertIdx = i+1; break; }
       }
-      data.splice(insertIdx, 0, item);
-    } else {
-      data.push(item);
     }
+
+    if(insertIdx>=0) data.splice(insertIdx, 0, item);
+    else data.push(item);
   }
 
   saveData();
